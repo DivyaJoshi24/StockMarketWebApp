@@ -79,3 +79,65 @@ def about(request):
 - Create a URL path in quotes> urls.py:
 path('about.html', views.about, name="about"),
 
+(iv) Extends base.html:
+- Create a navigation bar, header, footer in a single file called "Base.html", and this can be called in every web page without recreating it again and again.
+````
+ABOVE<br/><br/>
+
+{% block content %}
+{% endblock %}
+
+<br/><br/>
+BELOW
+````
+- Modify the home.html file - add the following on top:
+````
+{% extends 'base.html' %}
+
+{% block content %}
+<h1>Hello World!</h1>
+{% endblock %}
+````
+- Do the same with about.html page.
+- Now whenever you want to change the header, footer {Above, Below} - just change this part in the base.html and it will reflect in all web pages that extend it.
+
+(v) Bootstrap CSS and NAVBAR:
+- Go to https://getbootstrap.com/ and copy the Starter template, and paste it in 'base.html' file.
+- Add these lines under the body tag of the CSS code.
+```
+<body>
+  	<div class="container">
+  		<br/>
+	    {% block content %}
+	    {% endblock %}
+	</div>
+```
+- Copy the 'navbar' from the website and paste it right under the body tag. Customize the navbar (background, title etc.)
+
+(vi) Django links:
+- From the urls.py, use the name attribute for the path, inside the base.html file href:
+href="{% url 'home' %}"
+href="{% url 'about' %}"
+
+(vii) Stock API and Connect to the API:
+- Go to https://finnhub.io and get a publishable API key. Also check the API documentation.
+- To connect to a 3rd parti API, we need "requests" and "json" because APIs return text that can be deciphered with JSON format.
+- In views.py, under def home(), import requests and json.
+{Since requests doesn't exist already in python, download it manually in the venv : python3 -m pip install requests}
+- Create a request (for eg, Apple stock aapl) and perform Error handling. Add "api": api in the render home.html page. This will show the API in the Home page. Below is updated views.py function:
+````
+def home(request):
+	import requests
+	import json
+
+	api_request = requests.get("https://finnhub.io/api/v1/stock/profile2?symbol=AAPL&token=dcohss9r01qi5fv66brgdcohss9r01qi5fv66bs0")
+
+	try:
+		api = json.loads(api_request.content)
+	except Exception as e:
+		api = "Error..."
+
+	return render(request, 'home.html', {'api': api})
+````
+
+- Now go to home.html and add the line {{ api }} -- this starts showing the JSON content in the Home page.
