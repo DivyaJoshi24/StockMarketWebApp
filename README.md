@@ -320,4 +320,144 @@ class StockForm(forms.ModelForm):
 - Now you can directly add stocks from Web page add_stock.html page, instead of admin dashboard.
 
 (xv) Delete Stocks from Database:
+- We only have one item in database, i.e ticker. But every ticker also has an ID. {{ item.id }}
+- Define a new function delete in quotes > views.py where we can fetch items using primary key (pk):
+def delete(request, stock_id):
+	item = Stock.objects.get(pk=stock_id)
+	item.delete()
+	messages.success(request, ("Stock has been deleted!"))
+	return redirect(add_stock)
+- Modify templates > add_stock.html:
+{% for item in ticker %}
+	{{ item }} - <a href="{% url 'delete' item.id%}">Delete Stock<a/> <br/>
+{% endfor %}
+
+- Add a URL path in quotes > urls.py:
+	path('delete/<stock_id>', views.delete, name="delete"),
+
+(xvi) Django Messages:
+- Update the following part in the base.html file which will pop up messages on the website when we add or delete a stock:
+````
+{% if messages %}
+          {% for message in messages %}
+              <div class="alert alert-warning 
+              alert-dismissable" role="alert">
+                <button class="close" data-dismiss="alert">
+                    <small><sup>x</sup></small>
+                </button>
+                {{ message }}
+              </div><br/>
+          {% endfor %}
+      {% endif %}
+````
+
+(xvii) Table Introduction:
+- We need a way to show information of the added tickers/stocks. The value for stocks attributes that we are showing on the home page can be organised into a table.
+- Get table code from getbootstrap.com and copy into add_stock.html. Added 7 columns for the stock details, including 1 for Delete option.
+- Added database data to the Table, for that merge the previous loop to display ticker info with the table rows.
+- Next, connect to the API to pull in actual details for each stock and display in the table. For this, modify the add_stock view in views.py to create a loop where you can fetch details via API for each ticker. It also stores each API result in a python list called "output".
+- Next is to display the 'output' list on the screen. Loop on the items in this list, and inside create rows for each ticker.
+````` add_stock.html:
+<table class="table table-striped table-bordered table-hover">
+  <thead class="thead-dark">
+    <tr>
+      <th scope="col">Company Name</th>
+      <th scope="col">Stock Price</th>
+      <th scope="col">Previous Close</th>
+      <th scope="col">Market Cap</th>
+      <th scope="col">Day High/ Low</th>
+      <th scope="col">Price Change</th>
+      <th scope="col">Delete Stock</th>
+    </tr>
+  </thead>
+  <tbody>
+
+ {% if ticker %} 	
+    {% for list_item in output %}
+    	 <tr>
+			<th scope="row">{{ list_item.name }}</th>
+			<td>${{ list_item.c }}</td>
+			<td>${{ list_item.pc }}</td>
+			<td>${{ list_item.marketCapitalization }}</td>
+			<td>${{ list_item.h }} / ${{ list_item.l }}</td>
+			<td>{{ list_item.d }} / {{ list_item.dp }}</td>
+			<td><a href="/">Delete Stock<a/></td>
+		</tr>
+	{% endfor %}
+{% endif %}    
+  </tbody>
+</table>
+````
+```` views.py:
+def add_stock(request):
+	import requests
+	import json
+	if request.method == 'POST':
+		form = StockForm(request.POST or None)
+
+		if form.is_valid():
+			form.save()
+			messages.success(request, ("Stock has been added!"))
+			return redirect('add_stock')
+	else:
+		ticker = Stock.objects.all()
+		output = []
+		for ticker_item in ticker:
+			token = "dcohss9r01qi5fv66brgdcohss9r01qi5fv66bs0"
+			base_url = "https://finnhub.io/api/v1"
+
+			#1. Profile endpoint (Company name, ticker, market cap)
+			api_request = requests.get(f"{base_url}/stock/profile2?symbol={ticker_item}&token={token}")
+			#2. Price data (latestPrice, previousClose)
+			quote_request = requests.get(f"{base_url}/quote?symbol={ticker_item}&token={token}")
+
+			try:
+				api = json.loads(api_request.content)
+				profile = json.loads(quote_request.content)
+				api.update(profile)
+
+				output.append(api)
+		
+			except Exception as e:
+				api = "Error..."
+
+		return render(request, 'add_stock.html', {'ticker': ticker, 'output': output})
+````
+(xviii) Delete buttons:
+- We want to remove the delete stock option from Add stock page, so we will create a new Delete page.
+- Create a new file templates > delete_stock.html
+- Change the Delete stock from link to a button by getting button code from getbootstrap:
+
+````
+{% extends 'base.html' %}
+{% block content %}
+
+<h1>Delete Stock</h1>
+<br/><br/>
+
+{% if ticker%}
+	{% for item in ticker %}
+		<a href="{% url 'delete' item.id%}" class="btn btn-secondary">
+			Delete {{ item }}<a/> <br/><br/>
+	{% endfor %}
+{% else %}
+	You don't have any stocks...
+{% endif %}
+
+{% endblock %}
+
+````
+- Add a path in urls.py:
+path('delete_stock.html', views.delete_stock, name="delete_stock"),
+- Now we need a view for delete in views.py:
+def about(request):
+	return render(request, 'delete_stock.html', {})
+- Go to Base file and add a new division in the navbar:
+	<li class="nav-item">
+        <a class="nav-link" href="{% url 'delete_stock' %}">Delete Stock</a>
+      </li>
+  
+8) Version Control (Pushing the app code to Github):
+- From the terminal, deactivate the venv : deactivate
+- 
 
