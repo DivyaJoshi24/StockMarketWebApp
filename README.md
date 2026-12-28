@@ -141,3 +141,183 @@ def home(request):
 ````
 
 - Now go to home.html and add the line {{ api }} -- this starts showing the JSON content in the Home page.
+
+(viii) API For loop:
+- The JSON data is in a dictionary format {key:value pair separated by commas}.
+- To access a single key's value, replace the line {{ api }} with {{ api.keyName }} in home.html file.
+- Replace {{ api }} with below code in the home.html file:
+
+{% if api %} 
+	{% if api == "Error..." %}
+		There was a problem with your ticker symbol, please try again...
+	{% else %}
+		{% for key,value in api.items %}
+			{{ key }}: {{ value }}<br/>
+		{% endfor %}
+
+	{% endif %}
+{% endif %}
+
+(ix) Format API results:
+- Update the views.py file to extract 2 different APIs for profile info as well as metric info of the Apple stock and merge both together:
+````
+def home(request):
+	import requests
+	import json
+
+	ticker = "AAPL"
+	token = "dcohss9r01qi5fv66brgdcohss9r01qi5fv66bs0"
+	base_url = "https://finnhub.io/api/v1"
+
+	#1. Profile endpoint (Company name, ticker, market cap)
+	api_request = requests.get(f"{base_url}/stock/profile2?symbol={ticker}&token={token}")
+	#2. Price data (latestPrice, previousClose)
+	quote_request = requests.get(f"{base_url}/quote?symbol={ticker}&token={token}")
+
+	try:
+		api = json.loads(api_request.content)
+		profile = json.loads(quote_request.content)
+		api.update(profile)
+		
+	except Exception as e:
+		api = "Error..."
+
+	return render(request, 'home.html', {'api': api})
+````
+- Extract only the relevant parameters by replacing the loop in home.html file :
+````
+{% else %}
+		<h1>{{ api.name }}</h1><br/>
+		
+		Latest Price: ${{ api.c }}<br/>
+		Previous Close: {{ api.pc }}<br/>
+		Market Cap: {{ api.marketCapitalization }}<br/>
+		Day High/ Low: {{ api.h }} / {{ api.l }}<br/>
+		Price Change : {{ api.d }} / {{ api.dp }}<br/>
+	{% endif %}
+````
+
+(x) Search function (Form) in the NavBar:
+- Add the block {% csrf_token %} under the search form title. This is mandatory for all forms in Django.
+- Customize the Search button, and change its title to "Stock Quote" and method to "POST". Add a "name" attribute and set it to "ticker". 
+Whatever user searches is stored in variable ticker, which we can then pass to the views.py file and return data for that ticker by creating API request for that ticker.
+````
+<form action="{% url 'home' %}" class="form-inline my-2 my-lg-0" method="POST">
+      {% csrf_token %}
+      <input class="form-control mr-sm-2" type="search" placeholder="Get Stock Quote" aria-label="Search" name="ticker">
+      <button class="btn btn-outline-secondary my-2 my-sm-0" type="submit">Stock Quote</button>
+    </form>
+```` 
+- In the views.py file, create an if else statement, if request.method is POST, then send the information.
+````
+if request.method == 'POST':
+		ticker = request.POST['ticker']
+		token = "dcohss9r01qi5fv66brgdcohss9r01qi5fv66bs0"
+		base_url = "https://finnhub.io/api/v1"
+
+		#1. Profile endpoint (Company name, ticker, market cap)
+		api_request = requests.get(f"{base_url}/stock/profile2?symbol={ticker}&token={token}")
+		#2. Price data (latestPrice, previousClose)
+		quote_request = requests.get(f"{base_url}/quote?symbol={ticker}&token={token}")
+
+		try:
+			api = json.loads(api_request.content)
+			profile = json.loads(quote_request.content)
+			api.update(profile)
+		
+		except Exception as e:
+			api = "Error..."
+
+		return render(request, 'home.html', {'api': api})
+
+	else:
+		return render(request, 'home.html', {'ticker': "Enter a Ticker Symbol Above..."})
+````
+- Also add a small block on top of the home.html file to display the ticker:
+````
+{% if ticker %}
+	{{ ticker }}
+{% endif %}
+````
+** Enter ticker in capital letters in the search bar, as Finnhub's /quote endpoint requires uppercase ticker symbols, whereas /stock/profile2 accepts lowercase.
+
+(xi) Add Stock page:
+- To store the stocks in a database, create a new page add_stock.html under templates. Then add the path to it under urls.py. Also, in base.html, create a list item (li) in the navbar for Add Stock.
+- Define a function/view in views.py:
+def add_stock(request):
+	return render(request, 'add_stock.html', {})
+
+(xii) Design the database - Stock Class Model:
+- Creating a database in django is 2 step process - first create the model, then migrate/push it to database.
+- Define the Stock Class in quotes > models.py:
+````
+class Stock(models.Model):
+	ticker = models.CharField(max_length=10)
+
+	def __str__(self):
+		return self.ticker
+````
+- Then push it using : python3 manage.py makemigrations and python3 manage.py migrate
+- Now add the model to Admin Area: quotes > admin.py 
+````
+from .models import Stock
+admin.site.register(Stock)
+````
+- Now, you can navigate to the admin page : localhost:8000/admin - where you can add/delete Stocks.
+	
+(xiii) Output database to webpage:
+- We want to provide the database item details in the Website itself and not the admin page. Modify the quotes > views.py file:
+````
+from .models import Stock
+def add_stock(request):
+	ticker = Stock.objects.all()
+	return render(request, 'add_stock.html', {'ticker': ticker)
+````
+- Modify templates > add_stock.html page:
+````
+<h1>Add Stock...</h1>
+<br/>
+{% for item in ticker %}
+	{{ item }}<br/>
+{% endfor %}
+````
+
+(xiv) Add Stock ticker to Database:
+- To provide the functionality to add new tickers from the Add Stock page, add the "search bar" to add_stock.html:
+````
+	<form action="{% url 'add_stock' %}" class="form-inline my-2 my-lg-0" method="POST">
+      {% csrf_token %}
+      <input class="form-control mr-sm-2" type="search" placeholder="Get Stock Quote" aria-label="Search" name="ticker">
+      <button class="btn btn-outline-secondary my-2 my-sm-0" type="submit">Stock Quote</button>
+    </form>
+````
+- Modify quotes > views.py :
+from .forms import StockForm
+from django.contrib import messages
+
+def add_stock(request):
+	if request.method == 'POST':
+		form = StockForm(request.POST or None)
+
+		if form.is_valid():
+			form.save()
+			messages.success(request, ("Stock has been added!"))
+			return redirect('add_stock')
+	else:
+		ticker = Stock.objects.all()
+		return render(request, 'add_stock.html', {'ticker': ticker})
+
+- Create a new file under quotes > forms.py to add the Form:
+````
+from django import forms
+from .models import Stock
+
+class StockForm(forms.ModelForm):
+	class Meta:
+		model = Stock
+		fields = ["ticker"]
+````
+- Now you can directly add stocks from Web page add_stock.html page, instead of admin dashboard.
+
+(xv) Delete Stocks from Database:
+
