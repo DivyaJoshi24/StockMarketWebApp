@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+{% if ticker %}
+	{{ ticker }}
+{% endif %}
+
+{% if api %} 
+	{% if api == "Error..." %}
+		There was a problem with your ticker symbol, please try again...
+	{% else %}
+
+		<h1>{{ api.name }}</h1><br/>
+		Latest Price: ${{ api.c }}<br/>
+		Previous Close: {{ api.pc }}<br/>
+		Market Cap: {{ api.marketCapitalization }}<br/>
+
+		Day High/ Low: {{ api.h }} / {{ api.l }}<br/>
+		Price Change : {{ api.d }} / {{ api.dp }}<br/>
+		
+
+	{% endif %}
+{% endif %}
+
+{% endblock %}
